@@ -129,6 +129,9 @@ python3 scripts/smtp_trap.py   # escribe en ~/smtp_trap/logs/smtp_trap.json
 ## Aviso
 
 Este proyecto es solo para fines educativos. Todos los ataques se hicieron dentro de un laboratorio propio, aislado y con datos ficticios. No uses estas técnicas contra sistemas sin autorización.
+## Uso de IA
+
+Los scripts en Python (`api_trap.py`, `smtp_trap.py` y `web_trap.py`) se generaron con asistencia de IA (Google Gemini y Claude). El equipo definió qué debía registrar cada servicio, los desplegó en el honeypot, los integró con Wazuh mediante reglas propias, los probó con ataques reales desde Kali y corrigió los errores que aparecieron, como el fallo de sesión del servidor SMTP. Este README se redactó con apoyo de Claude a partir del informe del proyecto.
 
 ---
 
