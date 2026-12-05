@@ -103,10 +103,6 @@ Lo mismo se hizo con `/var/log/web_honeypot.json` (login web), el log JSON de Co
 - **Nmap identifica el puerto 23 como "Cowrie Honeypot telnet".** Es una limitación conocida de los honeypots de interacción media frente al *fingerprinting*. La dejamos documentada: los bots que atacan IoT no suelen revisar banners.
 - **Volumen de logs.** ffuf generó miles de peticiones en segundos. La correlación por frecuencia ayuda a agrupar las alertas, pero no reemplaza la rotación de logs.
 
-## Próximos pasos
-
-- Agregar **Suricata (IDS)** a la DMZ para tener también alertas de red.
-- Configurar **Active Response** en Wazuh para bloquear automáticamente la IP atacante cuando se disparen reglas críticas, como el uso del honeytoken (100301) o la descarga de payloads (100504).
 
 ## Tecnologías
 
