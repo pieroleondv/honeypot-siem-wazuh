@@ -173,4 +173,9 @@ Este proyecto es solo para fines educativos. Todos los ataques se hicieron dentr
 
 ---
 
-Autor del repositorio: [Piero León Del Villar](https://github.com/pieroleondv) · Proyecto realizado en equipo.
+## 👥 Autores
+
+- **Piero Sebastian León Del Villar** · [@pieroleondv](https://github.com/pieroleondv)
+- **Rodrigo Raúl Quicaño Alcántara** · [@MrRod2819](https://github.com/MrRod2819)
+
+Proyecto realizado junto con dos compañeros más del curso de Ciberseguridad (Universidad de Lima, 2026-2). Rodrigo publicó una versión extendida, con las reglas de Wazuh de cada caso, los archivos de configuración y todas las capturas: [MrRod2819/siem-wazuh-honeypot](https://github.com/MrRod2819/siem-wazuh-honeypot).
