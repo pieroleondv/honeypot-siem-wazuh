@@ -6,7 +6,7 @@ Laboratorio de ciberseguridad defensiva con **cinco servicios señuelo** dentro 
 
 ## Resultados destacados
 
-- **5 servicios señuelo** conectados al SIEM: SSH, login web, API REST con honeytoken, servidor SMTP y dispositivo IoT por Telnet.
+- **5 servicios señuelo**, cada uno integrado con Wazuh: SSH, login web, API REST con honeytoken, servidor SMTP y dispositivo IoT por Telnet.
 - **22 reglas personalizadas en Wazuh**, con severidad escalonada: el sondeo genera alertas bajas, el acceso alertas altas y la post-explotación las más altas.
 - **Segmentación verificada:** Kali llega al honeypot, pero no al SIEM (ping con 100 % de pérdida y `net.ipv4.ip_forward = 0`).
 - **SSH:** Hydra encontró la credencial señuelo en unos 8 segundos y Wazuh registró 133 eventos: logins fallidos, el login exitoso y cada comando escrito en la shell falsa.
@@ -35,6 +35,7 @@ flowchart LR
 ```
 
 - Tres máquinas virtuales en **Oracle VirtualBox**: HoneyPot (Ubuntu Server), SIEM (Ubuntu Server) y atacante (Kali Linux).
+- Cada integrante replicó esta misma topología, con el mismo direccionamiento, en su propia PC. Cada caso de uso se implementó y se probó de forma independiente en una de esas réplicas.
 - El honeypot tiene dos interfaces, pero no reenvía paquetes. La conexión hacia el SIEM siempre la inicia el agente de Wazuh, así que la DMZ no tiene un camino hacia la red interna.
 - `iptables` redirige los puertos estándar a Cowrie: 22 → 2222 (SSH) y 23 → 2223 (Telnet).
 
@@ -46,7 +47,7 @@ flowchart LR
 | 2 | Panel de login falso (Flask) | 80 | Inyección SQL con sqlmap y enumeración de rutas con ffuf | 100200–100203 | T1190, T1595.003 |
 | 3 | API REST con honeytoken (Flask) | 8080 | Peticiones con curl usando un token genérico y luego el token "filtrado" | 100300–100301 | T1078 |
 | 4 | SpamTrap: servidor SMTP trampa (aiosmtpd) | 2525 | Sesiones SMTP con swaks (HELO, MAIL FROM, RCPT TO, DATA) y prueba de relay abierto | 100111–100115 | — |
-| 5 | Dispositivo IoT por Telnet (Cowrie) | 23 → 2223 | Escaneo con Nmap, Hydra con credenciales por defecto y comandos de descarga | 100500–100505 | T1078.001, T1105 |
+| 5 | Dispositivo IoT por Telnet (Cowrie) | 23 → 2223 | Escaneo con Nmap, Hydra con credenciales por defecto y comandos de descarga | 100300–100305 | T1078.001, T1105 |
 
 <details>
 <summary><b>Ver las 22 reglas personalizadas</b></summary>
@@ -74,14 +75,48 @@ flowchart LR
 | 100114 | 12 | Ni el remitente ni el destinatario son del dominio simulado (posible relay abierto) |
 | 100115 | 10 | Se entrega un mensaje completo con asunto (DATA) |
 | **Caso 5 · IoT por Telnet** | | |
-| 100500 | 3 | Alguien se conecta al puerto 23 |
-| 100501 | 7 | Falla un login por Telnet |
-| 100502 | 12 | Un login entra con credenciales por defecto |
-| 100503 | 12 | El atacante ejecuta un comando en la sesión |
-| 100504 | 14 | Aparecen comandos de descarga o ejecución (`wget`, `chmod +x`) |
-| 100505 | 12 | Hay 8 logins fallidos en 60 s (fuerza bruta) |
+| 100300 | 3 | Alguien se conecta al puerto 23 |
+| 100301 | 7 | Falla un login por Telnet |
+| 100302 | 12 | Un login entra con credenciales por defecto |
+| 100303 | 12 | El atacante ejecuta un comando en la sesión |
+| 100304 | 14 | Aparecen comandos de descarga o ejecución (`wget`, `chmod +x`) |
+| 100305 | 12 | Hay 8 logins fallidos en 60 s (fuerza bruta) |
 
 </details>
+
+> **Nota sobre los IDs:** cada caso de uso se implementó en su propia réplica del laboratorio, así que el caso 3 (API) y el caso 5 (IoT) usan el mismo rango 100300. Si se juntaran en un solo SIEM, habría que renumerar uno de los dos (por ejemplo, el caso IoT a 100500), porque Wazuh no permite cargar dos reglas con el mismo ID.
+
+## Evidencias
+
+### Segmentación de red
+
+Kali llega al honeypot en la DMZ (192.168.10.10), pero el ping al SIEM en la red interna (192.168.20.20) pierde el 100 % de los paquetes. En el SIEM, los tres servicios de Wazuh están activos.
+
+![Segmentación: Kali alcanza el honeypot pero no el SIEM](imagenes/01-segmentacion.png)
+
+### Caso 1: fuerza bruta SSH
+
+Hydra prueba contraseñas contra el SSH falso y cada intento queda como alerta 100101 (nivel 5), con la IP de origen, el usuario y la contraseña probada. Cuando acierta con la credencial señuelo `root / toor123`, salta la alerta 100102 (nivel 10).
+
+![Alertas de fuerza bruta SSH en Wazuh](imagenes/02-ssh-alertas.png)
+
+### Caso 2: inyección SQL contra el login falso
+
+Wazuh extrae el payload inyectado, la IP de origen y el User-Agent, que delata a sqlmap.
+
+![Detalle de la alerta 100202](imagenes/03-sqli-alerta.png)
+
+### Caso 3: uso del honeytoken
+
+Una petición con un token cualquiera solo genera una alerta de nivel 5 (regla 100300). Cuando se usa el token filtrado `Token4p1**`, Wazuh lanza de inmediato una alerta de nivel 12 (regla 100301), marcada como honeytoken comprometido y mapeada a MITRE ATT&CK T1078 (Valid Accounts).
+
+![Alerta 100301 por uso del honeytoken](imagenes/04-honeytoken-alerta.png)
+
+### Caso 5: dispositivo IoT por Telnet
+
+Después de entrar por Telnet con la credencial por defecto `admin/admin`, el atacante intenta descargar un archivo con `wget` y darle permisos de ejecución con `chmod +x`. Cada comando queda registrado (regla 100303, nivel 12), y los de descarga o ejecución disparan la alerta más alta del laboratorio (regla 100304, nivel 14).
+
+![Alertas 100304 por wget y chmod](imagenes/05-iot-wget.png)
 
 ## Integración con Wazuh
 
@@ -103,7 +138,6 @@ Lo mismo se hizo con `/var/log/web_honeypot.json` (login web), el log JSON de Co
 - **Nmap identifica el puerto 23 como "Cowrie Honeypot telnet".** Es una limitación conocida de los honeypots de interacción media frente al *fingerprinting*. La dejamos documentada: los bots que atacan IoT no suelen revisar banners.
 - **Volumen de logs.** ffuf generó miles de peticiones en segundos. La correlación por frecuencia ayuda a agrupar las alertas, pero no reemplaza la rotación de logs.
 
-
 ## Tecnologías
 
 VirtualBox · Ubuntu Server · Kali Linux · Cowrie · Wazuh (Indexer, Server, Dashboard y agente) · Python (Flask, aiosmtpd) · iptables · Netplan · Nmap · Hydra · crunch · sqlmap · ffuf · swaks · curl
@@ -114,8 +148,10 @@ VirtualBox · Ubuntu Server · Kali Linux · Cowrie · Wazuh (Indexer, Server, D
 ├── scripts/
 │   ├── api_trap.py        # API REST señuelo con honeytoken (Flask, puerto 8080)
 │   ├── smtp_trap.py       # Servidor SMTP trampa (aiosmtpd, puerto 2525)
+│   ├── web_trap.py        # Login de administrador falso (Flask, puerto 80)
 │   └── requirements.txt
-└── docs/diagramas/        # Diagramas de casos de uso en PlantUML
+├── docs/diagramas/        # Diagramas de casos de uso en PlantUML
+└── imagenes/              # Evidencias de los ataques y del dashboard de Wazuh
 ```
 
 Para probar los scripts:
@@ -124,14 +160,16 @@ Para probar los scripts:
 pip install -r scripts/requirements.txt
 python3 scripts/api_trap.py    # escribe en /var/log/honeytoken_api.json
 python3 scripts/smtp_trap.py   # escribe en ~/smtp_trap/logs/smtp_trap.json
+sudo python3 scripts/web_trap.py   # escribe en /var/log/web_honeypot.json (el puerto 80 necesita sudo)
 ```
+
+## Uso de IA
+
+Los scripts en Python (`api_trap.py`, `smtp_trap.py` y `web_trap.py`) se generaron con asistencia de IA (Google Gemini y Claude). El equipo definió qué debía registrar cada servicio, los desplegó en el honeypot, los integró con Wazuh mediante reglas propias, los probó con ataques reales desde Kali y corrigió los errores que aparecieron, como el fallo de sesión del servidor SMTP. Este README se redactó con apoyo de Claude a partir del informe del proyecto.
 
 ## Aviso
 
 Este proyecto es solo para fines educativos. Todos los ataques se hicieron dentro de un laboratorio propio, aislado y con datos ficticios. No uses estas técnicas contra sistemas sin autorización.
-## Uso de IA
-
-Los scripts en Python (`api_trap.py`, `smtp_trap.py` y `web_trap.py`) se generaron con asistencia de IA (Google Gemini y Claude). El equipo definió qué debía registrar cada servicio, los desplegó en el honeypot, los integró con Wazuh mediante reglas propias, los probó con ataques reales desde Kali y corrigió los errores que aparecieron, como el fallo de sesión del servidor SMTP. Este README se redactó con apoyo de Claude a partir del informe del proyecto.
 
 ---
 
