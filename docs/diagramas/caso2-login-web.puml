@@ -1,0 +1,27 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+
+actor Atacante
+
+rectangle "Honeypot Web + Wazuh SIEM" {
+  usecase "Intentar login" as UC1
+  usecase "Ejecutar inyección SQL" as UC2
+  usecase "Enumerar directorios" as UC3
+  usecase "Registrar petición en JSON y\nresponder 401/404." as UC4
+  usecase "Aplicar reglas de\ndetección" as UC5
+  usecase "Monitorear alertas en\nThreat Hunting" as UC6
+  usecase "Analizar detalles del\nataque" as UC7
+
+  Atacante --> UC1
+  Atacante --> UC2
+  Atacante --> UC3
+
+  UC1 ..> UC4 : <<include>>
+  UC2 ..> UC4 : <<include>>
+  UC3 ..> UC4 : <<include>>
+  
+  UC4 ..> UC5 : <<include>>
+  UC6 ..> UC5 : <<include>>
+}
+@enduml

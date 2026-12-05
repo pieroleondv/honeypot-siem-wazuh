@@ -1,0 +1,39 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+
+actor Atacante
+
+rectangle "Caso de Uso 4: Spam Trap (SMTP)" {
+  usecase "Intento de relay de correo" as UC1
+  usecase "Declarar destinatario" as UC2
+  usecase "Conectarse al servidor SMTP señuelo" as UC3
+  usecase "Enviar saludo" as UC4
+  usecase "Declarar remitente" as UC5
+  usecase "Enviar cuerpo del mensaje" as UC6
+  usecase "Registrar evento JSON" as UC7
+  usecase "Enviar log al SIEM" as UC8
+  usecase "Clasificación de evento" as UC9
+  usecase "Generar alerta crítica de relay" as UC10
+  usecase "Visualizar evento en Dashboard" as UC11
+
+  Atacante --> UC1
+  Atacante --> UC3
+  Atacante --> UC4
+  Atacante --> UC5
+  Atacante --> UC6
+
+  UC1 ..> UC2 : <<extend>>
+  UC2 --> UC7 : <<include>>
+  UC3 --> UC7 : <<include>>
+  UC4 --> UC7 : <<include>>
+  UC5 --> UC7 : <<include>>
+  UC6 --> UC7 : <<include>>
+
+  UC7 --> UC8
+  UC8 --> UC9
+  UC9 --> UC11
+  UC9 <.. UC10 : <<extend>>
+  UC10 --> UC11
+}
+@enduml

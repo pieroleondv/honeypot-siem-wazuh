@@ -1,0 +1,34 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam monochrome true
+
+actor "Atacante (Kali Linux)" as Atacante
+
+rectangle "Sistema de Honeypot IoT y SIEM" {
+    package "Zona Desmilitarizada (DMZ)" {
+        usecase "Escanear Puertos\n(Nmap / Telnet)" as UC1
+        usecase "Ejecutar Fuerza Bruta\n(Hydra / Credenciales IoT)" as UC2
+        usecase "Interactuar con Sesión\n(Shell Emulada Cowrie)" as UC3
+        usecase "Descargar y Ejecutar Payload\n(wget / chmod)" as UC4
+    }
+
+    package "Red Interna Segura (SIEM Wazuh)" {
+        usecase "Recopilar y Correlacionar\nTelemetría JSON" as UC5
+        usecase "Generar Alertas de Severidad\n(Reglas y Marco MITRE ATT&CK)" as UC6
+    }
+}
+
+Atacante --> UC1
+Atacante --> UC2
+Atacante --> UC3
+Atacante --> UC4
+
+UC1 ..> UC5 : <<include>>
+UC2 ..> UC5 : <<include>>
+UC3 ..> UC5 : <<include>>
+UC4 ..> UC5 : <<include>>
+
+UC5 ..> UC6 : <<extend>>
+
+@enduml
